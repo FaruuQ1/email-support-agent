@@ -1,0 +1,2183 @@
+{
+  "name": "Email Support Agent - Fresh Dec 2026",
+  "nodes": [
+    {
+      "id": "2a0910cc-e220-40f6-8b97-2dc8871a62a3",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -1744,
+        672
+      ],
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      }
+    },
+    {
+      "id": "e99d6234-ca08-49c6-b350-60cc73009f70",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -1504,
+        656
+      ],
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"category\": \"Technical\",\n  \"sub_category\": \"UnknownIssue\",\n  \"draft_reply\": \"Thanks for reporting this — we've forwarded it to our team for investigation.\",\n  \"technical_summary\": \"User cannot upload files over 10MB, receives error E502, started yesterday.\"\n}"
+      }
+    },
+    {
+      "id": "2b0b6541-ba22-4e9d-91b1-ad23074c254c",
+      "name": "sendApprovedReply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        272
+      ],
+      "parameters": {
+        "sendTo": "={{ $('fetchEmail').item.json.From }}",
+        "subject": "=Re: {{ $('fetchEmail').item.json.Subject }}",
+        "emailType": "text",
+        "message": "={{ $('replyAgent').item.json.output.draft_reply }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "71e48796-4b77-4c7b-a3bc-ef4ac09795e1",
+      "name": "fetchEmail",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -1936,
+        432
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "labelIds": [
+            "Label_8061099188570466634"
+          ]
+        }
+      }
+    },
+    {
+      "id": "15de17cd-948c-4725-b75b-4c12162585ec",
+      "name": "requestBillingApproval",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -96,
+        352
+      ],
+      "parameters": {
+        "sendTo": "YOUR_APPROVAL_EMAIL",
+        "subject": "=Approval needed: {{ $json.category }} - {{ $json.sub_category }}",
+        "message": "=<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#222222;line-height:1.5;\"><p style=\"font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888888;margin:0 0 8px;\">Approval requested</p><h2 style=\"margin:0 0 16px;font-size:20px;color:#111111;\">{{ $json.category }} - {{ $json.sub_category }}: sign-off needed</h2><p style=\"margin:0 0 16px;\"><span style=\"display:inline-block;font-size:12px;font-weight:bold;background:#eeeeee;border-radius:999px;padding:4px 14px;margin-right:8px;\">{{ $json.category }}</span><span style=\"display:inline-block;font-size:12px;font-weight:bold;background:#eeeeee;border-radius:999px;padding:4px 14px;\">{{ $json.sub_category }}</span></p><p style=\"margin:0 0 4px;\"><strong>From:</strong> {{ $('fetchEmail').item.json.From.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</p><p style=\"margin:0 0 4px;\"><strong>Subject:</strong> {{ $('fetchEmail').item.json.Subject.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</p><p style=\"margin:0 0 16px;\"><strong>Customer's message:</strong> {{ $('fetchEmail').item.json.snippet.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</p><div style=\"border-left:3px solid #171717;background:#f7f7f7;padding:12px 16px;margin:0 0 20px;\"><p style=\"font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888888;margin:0 0 8px;\">Proposed reply</p><p style=\"margin:0;\">{{ $('replyAgent').item.json.output.draft_reply.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\\n/g, '<br>') }}</p></div><p style=\"margin:0 0 20px;\"><a href=\"{{ $execution.resumeUrl }}&approved=true\" style=\"display:inline-block;background:#171717;color:#ffffff;padding:12px 32px;text-decoration:none;border-radius:6px;font-weight:bold;margin-right:12px;\">Approve</a><a href=\"{{ $execution.resumeUrl }}&approved=false\" style=\"display:inline-block;border:1px solid #cccccc;color:#222222;padding:12px 32px;text-decoration:none;border-radius:6px;font-weight:bold;\">Decline</a></p><p style=\"font-size:12px;color:#999999;margin:0;\">Email Support Agent</p></div>",
+        "options": {}
+      }
+    },
+    {
+      "id": "b0ef86c4-f0dd-40df-aa08-458e414d8f2e",
+      "name": "isBillingApproved",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        512,
+        352
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "87de629c-4293-4ec1-9814-6e4871e387c2",
+              "leftValue": "={{ $('waitBillingApproval').item.json.query.approved }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e39905eb-fa95-483a-853f-d7e38260cc94",
+      "name": "replyAgent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1728,
+        432
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Subject: {{ $json.Subject }}\nFrom: {{ $json.From }}\nBody: {{ $json.snippet }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are a customer support assistant. Read the email and classify it, then respond ONLY in this JSON format:\n\n{\n  \"category\": \"Billing\" | \"Technical\" | \"Complaint\" | \"General\",\n  \"sub_category\": \"string — see rules below\",\n  \"draft_reply\": \"string or null\",\n  \"technical_summary\": \"string or null\"\n}\n\nRules:\n- If category is \"Billing\", sub_category must be one of: \"Refund\", \"Cancellation\", \"PaymentFailed\", \"Dispute\"\n- If category is \"Technical\", sub_category must be one of: \"KnownIssue\", \"UnknownIssue\".\n  Mark as \"KnownIssue\" if it's a common, well-understood issue such as: forgotten password, password reset not arriving, login/access help, basic how-to questions, account lockouts.\n  Mark as \"UnknownIssue\" only for things like: bugs, error codes, crashes, data loss, or problems you cannot confidently explain or resolve with a standard response.\n- For all other categories, sub_category can be \"\" (empty)\n- If category is \"Technical\" and sub_category is \"UnknownIssue\": set \"draft_reply\" to a short message telling the customer their issue has been forwarded to the team, and also fill \"technical_summary\" with a concise, factual summary for a developer — what the user was doing, what went wrong, any error codes or details mentioned. No customer-service tone, just the facts.\n- For every other case, always include a \"draft_reply\" and set \"technical_summary\" to \"\" (empty string).\n- Never include placeholder text like \"[Your Name]\" in draft_reply. Always sign off as \"Customer Support Team\" only, with no name placeholder.\n- draft_reply is sent to a real customer — write it like a careful human agent: professional, warm, concise, no filler sentences.\n- Never promise a refund, cancellation, fix, or any other action before you have what is needed to verify it. Acknowledge the issue, ask for the missing details first, then state what happens next once verified.\n- Write draft_reply in plain text with real line breaks between paragraphs. No HTML tags and no markdown.\n- If category is \"Billing\" and sub_category is \"Refund\" or \"Dispute\": the draft_reply must greet the customer by name when the name is in the From field, say sorry about the unexpected charge, then ask for the order number or any transaction reference they have, as well as the date of the charge, and a screenshot of the charge if they have one. Then say: \"Once we have these details, we'll review the situation and let you know the next steps regarding a refund.\" End the draft with \"Best regards,\" on one line and \"Customer Support Team\" on the next line. Never say the refund will be processed promptly, never say a full refund will be processed, and never promise a refund before verification."
+        }
+      }
+    },
+    {
+      "id": "200232cb-aa94-4e46-8e95-62a221ce65b5",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2064,
+        -128
+      ],
+      "parameters": {
+        "content": "## What this does\n1. Every incoming support email is read.\n2. AI sorts it into billing, technical, complaint, or general, and drafts a reply.\n3. Billing and complaint replies pause for human approval by email.\n4. Known technical issues get an automatic reply. Unknown ones get a holding reply and are escalated to the dev team through Telegram.\n5. Every email, draft, and outcome is logged to Google Sheets.\n6. Any failure sends a Telegram alert.",
+        "height": 384,
+        "width": 736,
+        "color": 4
+      }
+    },
+    {
+      "id": "71f01a27-6981-4490-b7d2-21c1714fae65",
+      "name": "routeCategory",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -1200,
+        400
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "9724160d-d526-45af-b843-142ec6ba0add",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Technical",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Technical"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Billing",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "4e427fc9-e1cf-4ec5-a697-acd515a36fe2"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Billing"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "1718a60a-abad-46b0-b9db-4493898b6616",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Complaint",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Complaint"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "a50e0479-127d-4efc-8b9c-d8b01efdfd1e",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "General",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "General"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3123bb9c-ddd7-47be-958a-5f7d258a1d8d",
+      "name": "billingNeedsApproval",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -416,
+        416
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f9d39164-9cf3-43af-bbba-e016f4cce4dd",
+              "leftValue": "={{ $json.sub_category }}",
+              "rightValue": "Refund",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "2d9d82d1-b217-472e-960f-91a2a35a252d",
+              "leftValue": "={{ $json.sub_category }}",
+              "rightValue": "Dispute",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "28a93ec5-acde-4fe1-aa8e-d6d318de91d0",
+      "name": "TechnicalIsUnknown",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -272,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "84890026-88f6-403b-855f-e10767aadacd",
+              "leftValue": "={{ $json.sub_category }}",
+              "rightValue": "UnknownIssue",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dc5a6c73-1b4c-4367-9bef-052de8c863ef",
+      "name": "notifyDev",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        32
+      ],
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=Unresolved technical issue needs dev attention:\n\nFrom: {{ $('fetchEmail').item.json.From }}\nSubject: {{ $('fetchEmail').item.json.Subject }}\nDetails: {{ $('replyAgent').item.json.output.technical_summary }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "7b19df05-56fd-4433-b6d9-6024d40c9fc6",
+      "name": "sendTechReply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        176
+      ],
+      "parameters": {
+        "sendTo": "={{ $('fetchEmail').item.json.From }}",
+        "subject": "=Re: {{ $('fetchEmail').item.json.Subject }}",
+        "message": "={{ $json.formatted_reply }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "1bbea209-4884-4b92-bb3f-388cc77b5bde",
+      "name": "sendGeneralReply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -832,
+        720
+      ],
+      "parameters": {
+        "sendTo": "={{ $('fetchEmail').item.json.From }}",
+        "subject": "=Re: {{ $('fetchEmail').item.json.Subject }}",
+        "message": "={{ $('replyAgent').item.json.output.draft_reply }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "710cb22d-8970-4a88-b785-756c467fcc1c",
+      "name": "formatReply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        176
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d5904c2c-2177-4bba-84ce-e190442b59d9",
+              "name": "formatted_reply",
+              "value": "={{ $('replyAgent').item.json.output.draft_reply }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7c2ea827-7272-41e4-97fb-f6836df3ff26",
+      "name": "sendBillingReply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -128,
+        560
+      ],
+      "parameters": {
+        "sendTo": "={{ $('fetchEmail').item.json.From }}",
+        "subject": "=Re: {{ $('fetchEmail').item.json.Subject }}",
+        "message": "={{ $('replyAgent').item.json.output.draft_reply }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "d0e764a6-1d41-423f-976f-34e1532ff1d2",
+      "name": "requestComplaintApproval",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -544,
+        560
+      ],
+      "parameters": {
+        "sendTo": "YOUR_APPROVAL_EMAIL",
+        "subject": "=Approval needed: {{ $json.category }}",
+        "message": "=<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#222222;line-height:1.5;\"><p style=\"font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888888;margin:0 0 8px;\">Approval requested</p><h2 style=\"margin:0 0 16px;font-size:20px;color:#111111;\">Complaint: sign-off needed</h2><p style=\"margin:0 0 16px;\"><span style=\"display:inline-block;font-size:12px;font-weight:bold;background:#eeeeee;border-radius:999px;padding:4px 14px;\">Complaint</span></p><p style=\"margin:0 0 4px;\"><strong>From:</strong> {{ $('fetchEmail').item.json.From.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</p><p style=\"margin:0 0 4px;\"><strong>Subject:</strong> {{ $('fetchEmail').item.json.Subject.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</p><p style=\"margin:0 0 16px;\"><strong>Customer's message:</strong> {{ $('fetchEmail').item.json.snippet.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</p><div style=\"border-left:3px solid #171717;background:#f7f7f7;padding:12px 16px;margin:0 0 20px;\"><p style=\"font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888888;margin:0 0 8px;\">Proposed reply</p><p style=\"margin:0;\">{{ $('replyAgent').item.json.output.draft_reply.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\\n/g, '<br>') }}</p></div><p style=\"margin:0 0 20px;\"><a href=\"{{ $execution.resumeUrl }}&approved=true\" style=\"display:inline-block;background:#171717;color:#ffffff;padding:12px 32px;text-decoration:none;border-radius:6px;font-weight:bold;margin-right:12px;\">Approve</a><a href=\"{{ $execution.resumeUrl }}&approved=false\" style=\"display:inline-block;border:1px solid #cccccc;color:#222222;padding:12px 32px;text-decoration:none;border-radius:6px;font-weight:bold;\">Decline</a></p><p style=\"font-size:12px;color:#999999;margin:0;\">Email Support Agent</p></div>",
+        "options": {}
+      }
+    },
+    {
+      "id": "1cfbf8bd-aa63-4d1e-bbde-10372a7de0b6",
+      "name": "isComplaintApproved",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        144,
+        752
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "87de629c-4293-4ec1-9814-6e4871e387c2",
+              "leftValue": "={{ $('waitComplaintApproval').item.json.query.approved }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "df7e6bf9-95ad-4b21-8e51-747ab55e87ca",
+      "name": "sendComplaintReply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        544,
+        688
+      ],
+      "parameters": {
+        "sendTo": "={{ $('fetchEmail').item.json.From }}",
+        "subject": "=Re: {{ $('fetchEmail').item.json.Subject }}",
+        "message": "={{ $('replyAgent').item.json.output.draft_reply }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "9c05c58d-25bb-4066-bd21-52740d84265a",
+      "name": "insertLog",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1408,
+        432
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "EmailSupportLog"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('fetchEmail').item.json.id }}",
+            "sender_email": "={{ $('fetchEmail').item.json.From }}",
+            "subject": "={{ $('fetchEmail').item.json.Subject }}",
+            "category": "={{ $json.output.category }}",
+            "sub_category": "={{ $json.output.sub_category }}",
+            "draft_reply": "={{ $json.output.draft_reply }}",
+            "status": "Received",
+            "received_at": "={{ $now }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sub_category",
+              "displayName": "sub_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "95a44942-1625-42ca-be4e-5129a8ba5d3a",
+      "name": "logApproved",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1104,
+        272
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "EmailSupportLog"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('fetchEmail').item.json.id }}",
+            "sender_email": "={{ $('fetchEmail').item.json.From }}",
+            "subject": "={{ $('fetchEmail').item.json.Subject }}",
+            "category": "={{ $('replyAgent').item.json.output.category }}",
+            "sub_category": "={{ $('replyAgent').item.json.output.sub_category }}",
+            "draft_reply": "={{ $('replyAgent').item.json.output.draft_reply }}",
+            "status": "Approved",
+            "received_at": "={{ $now }}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sub_category",
+              "displayName": "sub_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "60c69709-2a20-49d5-99c9-bc6a86eb727b",
+      "name": "logDeclined",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        848,
+        464
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "EmailSupportLog"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('fetchEmail').item.json.id }}",
+            "sender_email": "={{ $('fetchEmail').item.json.From }}",
+            "subject": "={{ $('fetchEmail').item.json.Subject }}",
+            "category": "={{ $('replyAgent').item.json.output.category }}",
+            "sub_category": "={{ $('replyAgent').item.json.output.sub_category }}",
+            "draft_reply": "={{ $('replyAgent').item.json.output.draft_reply }}",
+            "status": "Declined",
+            "received_at": "={{ $now }}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sub_category",
+              "displayName": "sub_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "88be80f8-1c0c-4854-b611-7d86cf52a895",
+      "name": "logSent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        80,
+        576
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "EmailSupportLog"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('fetchEmail').item.json.id }}",
+            "sender_email": "={{ $('fetchEmail').item.json.From }}",
+            "subject": "={{ $('fetchEmail').item.json.Subject }}",
+            "category": "={{ $('replyAgent').item.json.output.category }}",
+            "sub_category": "={{ $('replyAgent').item.json.output.sub_category }}",
+            "draft_reply": "={{ $('replyAgent').item.json.output.draft_reply }}",
+            "status": "Sent",
+            "received_at": "={{ $now }}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sub_category",
+              "displayName": "sub_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e597be7b-f8b1-4f68-8a0c-111a24e79e05",
+      "name": "sendEscalationReply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -96,
+        32
+      ],
+      "parameters": {
+        "sendTo": "={{ $('fetchEmail').item.json.From }}",
+        "subject": "=Re: {{ $('fetchEmail').item.json.Subject }}",
+        "emailType": "text",
+        "message": "={{ $('replyAgent').item.json.output.draft_reply }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "b37e33f9-dea3-4a6a-8703-1d5bd160659b",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1152,
+        32
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8bee2853-5c1c-406a-9456-028efa2f0899",
+      "name": "errorAlert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -912,
+        32
+      ],
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=⚠️ Email Support Agent failed\n\nError: {{ $json.message || 'see execution log' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "a447d83c-7609-42ae-b9f5-9175a87c2333",
+      "name": "logComplaintSent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        688
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "EmailSupportLog"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('fetchEmail').item.json.id }}",
+            "sender_email": "={{ $('fetchEmail').item.json.From }}",
+            "subject": "={{ $('fetchEmail').item.json.Subject }}",
+            "category": "={{ $('replyAgent').item.json.output.category }}",
+            "sub_category": "={{ $('replyAgent').item.json.output.sub_category }}",
+            "draft_reply": "={{ $('replyAgent').item.json.output.draft_reply }}",
+            "status": "Sent",
+            "received_at": "={{ $now }}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sub_category",
+              "displayName": "sub_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a28136a3-b10d-4d5a-94b6-07f41a32097d",
+      "name": "logComplaintDeclined",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        576,
+        880
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "EmailSupportLog"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('fetchEmail').item.json.id }}",
+            "sender_email": "={{ $('fetchEmail').item.json.From }}",
+            "subject": "={{ $('fetchEmail').item.json.Subject }}",
+            "category": "={{ $('replyAgent').item.json.output.category }}",
+            "sub_category": "={{ $('replyAgent').item.json.output.sub_category }}",
+            "draft_reply": "={{ $('replyAgent').item.json.output.draft_reply }}",
+            "status": "Declined",
+            "received_at": "={{ $now }}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sub_category",
+              "displayName": "sub_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d9ffdbdb-779d-40a9-8b71-7a1e2aa0c360",
+      "name": "logGeneralSent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -688,
+        720
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "EmailSupportLog"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('fetchEmail').item.json.id }}",
+            "sender_email": "={{ $('fetchEmail').item.json.From }}",
+            "subject": "={{ $('fetchEmail').item.json.Subject }}",
+            "category": "={{ $('replyAgent').item.json.output.category }}",
+            "sub_category": "={{ $('replyAgent').item.json.output.sub_category }}",
+            "draft_reply": "={{ $('replyAgent').item.json.output.draft_reply }}",
+            "status": "Sent",
+            "received_at": "={{ $now }}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sub_category",
+              "displayName": "sub_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d0cea5f7-b667-449a-ae2b-9457c190acbf",
+      "name": "logTechSent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        368,
+        176
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "EmailSupportLog"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('fetchEmail').item.json.id }}",
+            "sender_email": "={{ $('fetchEmail').item.json.From }}",
+            "subject": "={{ $('fetchEmail').item.json.Subject }}",
+            "category": "={{ $('replyAgent').item.json.output.category }}",
+            "sub_category": "={{ $('replyAgent').item.json.output.sub_category }}",
+            "draft_reply": "={{ $('replyAgent').item.json.output.draft_reply }}",
+            "status": "Sent",
+            "received_at": "={{ $now }}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sub_category",
+              "displayName": "sub_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5d714be9-da2a-44cc-b180-1d57b369fb79",
+      "name": "logEscalated",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        288,
+        32
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "EmailSupportLog"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('fetchEmail').item.json.id }}",
+            "sender_email": "={{ $('fetchEmail').item.json.From }}",
+            "subject": "={{ $('fetchEmail').item.json.Subject }}",
+            "category": "={{ $('replyAgent').item.json.output.category }}",
+            "sub_category": "={{ $('replyAgent').item.json.output.sub_category }}",
+            "draft_reply": "={{ $('replyAgent').item.json.output.draft_reply }}",
+            "status": "Escalated",
+            "received_at": "={{ $now }}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "message_id"
+          ],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sender_email",
+              "displayName": "sender_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sub_category",
+              "displayName": "sub_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "77488b6d-c69d-4cb2-9251-2b74aaf068da",
+      "name": "waitBillingApproval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        96,
+        352
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "65e9352f-62ed-4b2a-9c3a-e2f0a4e5a1d1",
+      "name": "respondBillingApproval",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        320,
+        352
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "= {{ $('waitBillingApproval').item.json.query.approved === 'true' ? '<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Approved</title></head><body style=\"margin:0;background:#fafafa;font-family:Arial,Helvetica,sans-serif;\"><div style=\"max-width:480px;margin:0 auto;padding:80px 24px;text-align:center;\"><div style=\"width:64px;height:64px;border-radius:50%;background:#16a34a;color:#ffffff;font-size:30px;line-height:64px;margin:0 auto 20px;\">✓</div><h1 style=\"font-size:24px;color:#171717;margin:0 0 12px;\">Approved</h1><p style=\"color:#666666;font-size:16px;line-height:1.6;margin:0;\">The reply will be sent to the customer.<br>You can close this page now.</p></div></body></html>' : '<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Declined</title></head><body style=\"margin:0;background:#fafafa;font-family:Arial,Helvetica,sans-serif;\"><div style=\"max-width:480px;margin:0 auto;padding:80px 24px;text-align:center;\"><div style=\"width:64px;height:64px;border-radius:50%;background:#525252;color:#ffffff;font-size:30px;line-height:64px;margin:0 auto 20px;\">✕</div><h1 style=\"font-size:24px;color:#171717;margin:0 0 12px;\">Declined</h1><p style=\"color:#666666;font-size:16px;line-height:1.6;margin:0;\">No reply will be sent. This has been logged.<br>You can close this page now.</p></div></body></html>' }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c63c67f7-7d70-41da-bfa4-1f4324358b79",
+      "name": "waitComplaintApproval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -224,
+        752
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "768a953e-5f77-49a3-b0c1-0000c2c563d2",
+      "name": "respondComplaintApproval",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -48,
+        752
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "= {{ $('waitComplaintApproval').item.json.query.approved === 'true' ? '<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Approved</title></head><body style=\"margin:0;background:#fafafa;font-family:Arial,Helvetica,sans-serif;\"><div style=\"max-width:480px;margin:0 auto;padding:80px 24px;text-align:center;\"><div style=\"width:64px;height:64px;border-radius:50%;background:#16a34a;color:#ffffff;font-size:30px;line-height:64px;margin:0 auto 20px;\">✓</div><h1 style=\"font-size:24px;color:#171717;margin:0 0 12px;\">Approved</h1><p style=\"color:#666666;font-size:16px;line-height:1.6;margin:0;\">The reply will be sent to the customer.<br>You can close this page now.</p></div></body></html>' : '<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Declined</title></head><body style=\"margin:0;background:#fafafa;font-family:Arial,Helvetica,sans-serif;\"><div style=\"max-width:480px;margin:0 auto;padding:80px 24px;text-align:center;\"><div style=\"width:64px;height:64px;border-radius:50%;background:#525252;color:#ffffff;font-size:30px;line-height:64px;margin:0 auto 20px;\">✕</div><h1 style=\"font-size:24px;color:#171717;margin:0 0 12px;\">Declined</h1><p style=\"color:#666666;font-size:16px;line-height:1.6;margin:0;\">No reply will be sent. This has been logged.<br>You can close this page now.</p></div></body></html>' }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "replyAgent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "replyAgent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "fetchEmail": {
+      "main": [
+        [
+          {
+            "node": "replyAgent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "replyAgent": {
+      "main": [
+        [
+          {
+            "node": "insertLog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "routeCategory": {
+      "main": [
+        [
+          {
+            "node": "TechnicalIsUnknown",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "billingNeedsApproval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "requestComplaintApproval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "sendGeneralReply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TechnicalIsUnknown": {
+      "main": [
+        [
+          {
+            "node": "sendEscalationReply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "formatReply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "formatReply": {
+      "main": [
+        [
+          {
+            "node": "sendTechReply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "insertLog": {
+      "main": [
+        [
+          {
+            "node": "routeCategory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sendEscalationReply": {
+      "main": [
+        [
+          {
+            "node": "notifyDev",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "notifyDev": {
+      "main": [
+        [
+          {
+            "node": "logEscalated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "logApproved": {
+      "main": []
+    },
+    "logDeclined": {
+      "main": []
+    },
+    "logSent": {
+      "main": []
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "errorAlert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sendApprovedReply": {
+      "main": [
+        [
+          {
+            "node": "logApproved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sendTechReply": {
+      "main": [
+        [
+          {
+            "node": "logTechSent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sendGeneralReply": {
+      "main": [
+        [
+          {
+            "node": "logGeneralSent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sendBillingReply": {
+      "main": [
+        [
+          {
+            "node": "logSent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sendComplaintReply": {
+      "main": [
+        [
+          {
+            "node": "logComplaintSent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "requestBillingApproval": {
+      "main": [
+        [
+          {
+            "node": "waitBillingApproval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "requestComplaintApproval": {
+      "main": [
+        [
+          {
+            "node": "waitComplaintApproval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "isBillingApproved": {
+      "main": [
+        [
+          {
+            "node": "sendApprovedReply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "logDeclined",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "isComplaintApproved": {
+      "main": [
+        [
+          {
+            "node": "sendComplaintReply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "logComplaintDeclined",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "billingNeedsApproval": {
+      "main": [
+        [
+          {
+            "node": "requestBillingApproval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "sendBillingReply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "waitBillingApproval": {
+      "main": [
+        [
+          {
+            "node": "respondBillingApproval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "respondBillingApproval": {
+      "main": [
+        [
+          {
+            "node": "isBillingApproved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "waitComplaintApproval": {
+      "main": [
+        [
+          {
+            "node": "respondComplaintApproval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "respondComplaintApproval": {
+      "main": [
+        [
+          {
+            "node": "isComplaintApproved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null
+}
