@@ -12,6 +12,8 @@ https://drive.google.com/file/d/1vHcYoYZgVT6-e5DTL10jYxb9bo3jDXqo/view?usp=shari
 Working demo page:
 https://www.faruqautomate.com.ng/workflows/email-support-agent-workflow
 
+![Email Support Agent workflow](screenshots/email-support-agent-workflow.png)
+
 ## Problem
 
 Support inboxes get flooded with a mix of simple questions and high stakes issues such as refunds, complaints, and account problems. Without automatic triage, agents have to manually review and handle each email, even when the issue is straightforward.
